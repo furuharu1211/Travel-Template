@@ -40,6 +40,7 @@ window.TravelUI = (() => {
     "label": "旅行メモ",
     "description": "注意事項・共有情報"
   }
+, {"id":"expenses","label":"旅費精算","description":"立替・割り勘・最終精算"}
 ];
   function el(tag, cls, text) {
     const node = document.createElement(tag);
