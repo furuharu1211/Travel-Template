@@ -68,5 +68,5 @@ function edit(old){
  button(p,old?"保存":"登録",()=>{try{if(!item.value.trim()||!date.value)throw Error("支払内容と日付を入力してください");const x=calculate();const e={id:old?.id||crypto.randomUUID(),payer:payer.value,item:item.value.trim(),date:date.value,currency:cur.value,amount:x.total,perPerson:x.perPerson,rate:x.rate,yen:x.yen,shares:x.shares,mode:"均等割り"};tab="立替履歴";save({...state,expenses:[...state.expenses.filter(v=>v.id!==e.id),e]});}catch(e){error(e);}},true);button(p,"戻る",render);
 }
 
- render();if(api){load();setInterval(()=>{if(!document.hidden)load();},15000);window.addEventListener("focus",load);document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});}
+ render();if(api){load();setInterval(()=>{if(!document.hidden)load();},5000);window.addEventListener("focus",load);document.addEventListener("visibilitychange",()=>{if(!document.hidden)load();});}
 };
