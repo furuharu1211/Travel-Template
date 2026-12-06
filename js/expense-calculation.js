@@ -32,21 +32,6 @@ function settle(net){
  return result;
 }
 
-function settlementBalances(net,currency,rate){
- if(currency==="JPY")return {...net};
- if(!["USD","INR"].includes(currency)||!Number.isFinite(rate)||rate<=0)throw Error("為替レートを設定してください");
- const result=Object.fromEntries(Object.keys(net).map(n=>[n,0]));
- const total=Object.values(net).filter(v=>v>0).reduce((a,b)=>a+b,0), target=Math.round(total/rate*100);
- if(!Number.isSafeInteger(target))throw Error("換算額が大きすぎます");
- for(const sign of [1,-1]){
- const rows=Object.entries(net).filter(([,v])=>v*sign>0).map(([n,v],i)=>{const raw=Math.abs(v)/rate*100;return {n,i,v:Math.floor(raw),frac:raw-Math.floor(raw)};});
- let left=target-rows.reduce((s,r)=>s+r.v,0);
- if(left<0||left>rows.length)throw Error("換算端数が不正です");
- rows.sort((a,b)=>b.frac-a.frac||a.i-b.i);
- for(const r of rows)result[r.n]=sign*(r.v+(left-->0?1:0));
- }
- return result;
-}
 function mergeState(base,draft,latest){
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
  const out={...latest};
@@ -69,5 +54,5 @@ function mergeState(base,draft,latest){
  if(!same(base.payments,draft.payments)&&(!same(base.expenses,latest.expenses)||!same(base.payments,latest.payments)||!same(base.rates,latest.rates)||!same(base.settlementCurrency,latest.settlementCurrency)))throw Error("精算内容が変わりました。最新の精算ルートを確認してください。");
  return out;
 }
-root.TravelExpenses={allocate,yen,balances,settle,settlementBalances,mergeState};
+root.TravelExpenses={allocate,yen,balances,settle,mergeState};
 })(typeof window!=="undefined"?window:globalThis);
