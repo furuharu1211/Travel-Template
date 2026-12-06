@@ -1,4 +1,13 @@
 // Cloudflare Worker: bind D1 as DB and set TRIP_ACCESS JSON (members and origins). Public read/write; no authentication. CORS is not an access-control boundary.
+// Keep only audit events for payments that still exist; match by immutable payment ID.
+function visibleHistory(history,payments){
+ const active=new Set((payments||[]).map(p=>p.id));
+ return (Array.isArray(history)?history:[]).filter(h=>{
+  if(h.action==="送金削除")return false;
+  if(h.action==="送金登録"||h.action==="送金編集")return active.has(h.after?.id||h.before?.id);
+  return true;
+ });
+}
 export default {async fetch(req,env){
  const origin=req.headers.get("Origin")||"";
  const url=new URL(req.url), match=url.pathname.match(/^\/trips\/([a-zA-Z0-9_-]{1,80})$/);
@@ -13,7 +22,7 @@ export default {async fetch(req,env){
  try{
  await env.DB.prepare("INSERT OR IGNORE INTO expense_trips (trip_id) VALUES (?)").bind(id).run();
  const row=await env.DB.prepare("SELECT version,payload FROM expense_trips WHERE trip_id=?").bind(id).first();
- if(req.method==="GET")return reply({...JSON.parse(row.payload),version:row.version});
+ if(req.method==="GET"){const saved=JSON.parse(row.payload);return reply({...saved,history:visibleHistory(saved.history,saved.payments),version:row.version});}
  if(req.method!=="PUT")return reply({error:"Method not allowed"},405);
  if(!req.body)return reply({error:"Body required"},400);
  const reader=req.body.getReader();let size=0;const chunks=[];for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>500000){await reader.cancel();return reply({error:"データ容量上限"},413);}chunks.push(value);}
@@ -29,9 +38,9 @@ export default {async fetch(req,env){
  if(data.version!==row.version)return reply({error:"他の参加者が更新しました。最新データを取得して再試行してください。"},409);
  const history=Array.isArray(prior.history)?prior.history.slice():[];
  const date=new Date().toISOString(),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
- for(const key of ["expenses","payments"]){const before=new Map((prior[key]||[]).map(x=>[x.id,x])),after=new Map(data[key].map(x=>[x.id,x]));for(const id of new Set([...before.keys(),...after.keys()])){const a=before.get(id),b=after.get(id);if(same(a,b))continue;const x=b||a;history.push({date,action:(key==="expenses"?"立替":"送金")+(a&&b?"編集":b?"登録":"削除"),label:key==="expenses"?x.item:x.from+" → "+x.to,before:a||null,after:b||null});}}
+ for(const key of ["expenses","payments"]){const before=new Map((prior[key]||[]).map(x=>[x.id,x])),after=new Map(data[key].map(x=>[x.id,x]));for(const id of new Set([...before.keys(),...after.keys()])){const a=before.get(id),b=after.get(id);if(same(a,b))continue;if(key==="payments"&&!b)continue;const x=b||a;history.push({date,action:(key==="expenses"?"立替":"送金")+(a&&b?"編集":b?"登録":"削除"),label:key==="expenses"?x.item:x.from+" → "+x.to,before:a||null,after:b||null});}}
  if(!same(prior.rates,data.rates)||(prior.settlementCurrency||"JPY")!==(data.settlementCurrency||"JPY"))history.push({date,action:"設定変更",label:"為替・精算通貨",before:{rates:prior.rates,settlementCurrency:prior.settlementCurrency||"JPY"},after:{rates:data.rates,settlementCurrency:data.settlementCurrency||"JPY"}});
- const payload=JSON.stringify({rates:data.rates,expenses:data.expenses,payments:data.payments,settlementCurrency:data.settlementCurrency||"JPY",history:history.slice(-100)});
+ const payload=JSON.stringify({rates:data.rates,expenses:data.expenses,payments:data.payments,settlementCurrency:data.settlementCurrency||"JPY",history:visibleHistory(history,data.payments).slice(-100)});
  const result=await env.DB.prepare("UPDATE expense_trips SET payload=?,version=version+1 WHERE trip_id=? AND version=?").bind(payload,id,data.version).run();
  if(result.meta.changes!==1)return reply({error:"他の参加者が更新しました。更新して再入力してください。"},409);
  return reply({...JSON.parse(payload),version:data.version+1});
