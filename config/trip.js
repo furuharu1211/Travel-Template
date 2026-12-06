@@ -9,6 +9,7 @@ window.TRIP_CONFIG = {
   logo: "images/common/logo.svg",
   heroImages: ["images/hero/hero-01.svg", "images/hero/hero-02.svg"],
   features: {
+    "expenses": true,
     schedule: true, sightseeing: true, quiz: true, hotel: true,
     belongings: true, members: true, memo: true
   }
