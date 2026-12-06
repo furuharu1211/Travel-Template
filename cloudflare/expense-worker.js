@@ -1,15 +1,13 @@
-// Cloudflare Worker: bind D1 as DB, set TRIP_ACCESS as a secret JSON object.
-// Example shape: {"india-2027":{"token":"long-random-secret","members":["name1","name2"],"origins":["https://example.com"]}}
+// Cloudflare Worker: bind D1 as DB and set TRIP_ACCESS JSON (members and origins). Public read/write; no authentication. CORS is not an access-control boundary.
 export default {async fetch(req,env){
  const origin=req.headers.get("Origin")||"";
  const url=new URL(req.url), match=url.pathname.match(/^\/trips\/([a-zA-Z0-9_-]{1,80})$/);
  let cfg;try{cfg=match&&JSON.parse(env.TRIP_ACCESS||"{}")[match[1]];}catch{}
  const allowed=cfg&&Array.isArray(cfg.origins)&&cfg.origins.includes(origin);
- const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Vary":"Origin",...(allowed?{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET, PUT, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type"}:{})};
+ const headers={"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Vary":"Origin",...(allowed?{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET, PUT, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}:{})};
  const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
  if(!allowed)return reply({error:"Access denied"},403);
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
- if(!cfg.token||cfg.token.length<24||req.headers.get("Authorization")!=="Bearer "+cfg.token)return reply({error:"招待コードが違います"},401);
  const id=match[1], names=cfg.members;
  if(!Array.isArray(names)||!names.length||new Set(names).size!==names.length)return reply({error:"Member configuration invalid"},500);
  try{
