@@ -12,10 +12,10 @@ function yen(amount,currency,rates){
  const v=Math.round(n*r);if(!Number.isSafeInteger(v)||v<=0)throw Error("換算額が不正です");return v;
 }
 function balances(ids,expenses,payments=[]){
- const out=Object.fromEntries(ids.map(id=>[id,{paid:0,owed:0,net:0}]));
- for(const e of expenses){if(!out[e.payer])throw Error("Unknown payer");out[e.payer].paid+=e.yen;for(const [id,v] of Object.entries(e.shares)){if(!out[id])throw Error("Unknown member");out[id].owed+=v;}}
- for(const x of Object.values(out))x.net=x.paid-x.owed;
- for(const p of payments){out[p.from].net+=p.yen;out[p.to].net-=p.yen;}
+ const out=Object.fromEntries(ids.map(id=>[id,{paid:0,advanced:0,sent:0,received:0,owed:0,net:0}]));
+ for(const e of expenses){if(!out[e.payer])throw Error("Unknown payer");out[e.payer].advanced+=e.yen;for(const [id,v] of Object.entries(e.shares)){if(!out[id])throw Error("Unknown member");out[id].owed+=v;}}
+ for(const p of payments){out[p.from].sent+=p.yen;out[p.to].received+=p.yen;}
+ for(const x of Object.values(out)){x.paid=x.advanced+x.sent;x.net=x.paid-x.received-x.owed;}
  return out;
 }
 // Exact minimum number of transfers via maximum zero-sum partition.
